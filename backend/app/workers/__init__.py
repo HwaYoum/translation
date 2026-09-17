@@ -1,0 +1,1 @@
+"""Database-backed document worker."""

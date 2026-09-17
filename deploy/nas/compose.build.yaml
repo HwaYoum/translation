@@ -1,0 +1,18 @@
+services:
+  ssh-tunnel:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/ssh-tunnel.Dockerfile
+      network: host
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/backend.Dockerfile
+      network: host
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/frontend.Dockerfile
+      network: host

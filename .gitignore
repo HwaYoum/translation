@@ -1,0 +1,65 @@
+# Frontend
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+
+# Backend / Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+.uv-cache/
+.tmp/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Local document and runtime data
+data/
+storage/
+uploads/
+/runtime/
+/pytest-of-*/
+*.db
+*.sqlite
+*.sqlite3
+translategemma_ab_*.json
+
+# Models stay on DGX
+/models/
+*.safetensors
+*.gguf
+
+# Local development tools
+.serena/
+graphify-out/
+.vscode/
+.idea/
+
+# Logs and operating-system files
+*.log
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+tests
+docs
+backend/tests/
+*.test.ts
+*.test.tsx
+*.test.ts
+*.test.tsx
+.vitest-tmp
+.claude/settings.local.json

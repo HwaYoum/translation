@@ -1,0 +1,144 @@
+name: litailab-translation
+
+x-backend-environment: &backend-environment
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  REGISTRATION_INVITE_CODE: ${REGISTRATION_INVITE_CODE}
+  SESSION_SECRET: ${SESSION_SECRET}
+  SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+  SESSION_LIFETIME_HOURS: ${SESSION_LIFETIME_HOURS:-168}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  DOCUMENT_STORAGE_ROOT: /data/projects
+  MAX_PDF_BYTES: ${MAX_PDF_BYTES:-104857600}
+  MINERU_API_URL: http://ssh-tunnel:18080
+  TRANSLATION_API_URL: http://ssh-tunnel:18081
+  TRANSLATION_MODEL: ${TRANSLATION_MODEL:-google/translategemma-12b-it}
+  CONTEXT_API_URL: http://ssh-tunnel:18083
+  CONTEXT_MODEL: ${CONTEXT_MODEL:-gemma4:12b}
+  CONTEXT_CONCURRENCY: ${CONTEXT_CONCURRENCY:-1}
+  CONTEXT_SOURCE_PAGE_COUNT: ${CONTEXT_SOURCE_PAGE_COUNT:-2}
+  CONTEXT_SUBSTANTIVE_PAGE_MIN_LETTERS: ${CONTEXT_SUBSTANTIVE_PAGE_MIN_LETTERS:-500}
+  CONTEXT_SOURCE_MAX_CHARS: ${CONTEXT_SOURCE_MAX_CHARS:-6000}
+  CONTEXT_OUTPUT_MAX_CHARS: ${CONTEXT_OUTPUT_MAX_CHARS:-500}
+  CONTEXT_MAX_ATTEMPTS: ${CONTEXT_MAX_ATTEMPTS:-2}
+  TRANSLATION_CONCURRENCY: ${TRANSLATION_CONCURRENCY:-4}
+  TRANSLATION_CORE_MAX_CHARS: ${TRANSLATION_CORE_MAX_CHARS:-1200}
+  TRANSLATION_WINDOW_MAX_CHARS: ${TRANSLATION_WINDOW_MAX_CHARS:-2400}
+  TRANSLATION_MAX_ATTEMPTS: ${TRANSLATION_MAX_ATTEMPTS:-2}
+  MODEL_REQUEST_TIMEOUT_SECONDS: ${MODEL_REQUEST_TIMEOUT_SECONDS:-120}
+  MINERU_POLL_INTERVAL_SECONDS: ${MINERU_POLL_INTERVAL_SECONDS:-2}
+  GPU_MANAGER_ENABLED: "true"
+  GPU_MANAGER_API_URL: http://ssh-tunnel:18082
+  GPU_MANAGER_TOKEN: ${GPU_MANAGER_TOKEN}
+  GPU_MANAGER_POLL_INTERVAL_SECONDS: ${GPU_MANAGER_POLL_INTERVAL_SECONDS:-5}
+  GPU_MODEL_START_TIMEOUT_SECONDS: ${GPU_MODEL_START_TIMEOUT_SECONDS:-900}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ${POSTGRES_DATA_PATH}:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ssh-tunnel:
+    image: ${SSH_TUNNEL_IMAGE:-litailab-ssh-tunnel:local}
+    restart: unless-stopped
+    volumes:
+      - ${DGX_SSH_KEY_PATH}:/run/secrets/dgx_key:ro
+      - ${DGX_KNOWN_HOSTS_PATH}:/run/secrets/known_hosts:ro
+    command:
+      - -N
+      - -T
+      - -o
+      - BatchMode=yes
+      - -o
+      - ExitOnForwardFailure=yes
+      - -o
+      - ServerAliveInterval=30
+      - -o
+      - ServerAliveCountMax=3
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - UserKnownHostsFile=/run/secrets/known_hosts
+      - -i
+      - /run/secrets/dgx_key
+      - -p
+      - ${DGX_SSH_PORT:-22}
+      - -L
+      - 0.0.0.0:18080:127.0.0.1:18000
+      - -L
+      - 0.0.0.0:18081:127.0.0.1:8000
+      - -L
+      - 0.0.0.0:18082:127.0.0.1:19000
+      - -L
+      - 0.0.0.0:18083:127.0.0.1:8001
+      - ${DGX_SSH_USER}@${DGX_SSH_HOST}
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 18080 && nc -z 127.0.0.1 18081 && nc -z 127.0.0.1 18082 && nc -z 127.0.0.1 18083"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    image: ${BACKEND_IMAGE:-litailab-backend:local}
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment: *backend-environment
+    volumes:
+      - ${DOCUMENT_STORAGE_PATH}:/data/projects
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    image: ${BACKEND_IMAGE:-litailab-backend:local}
+    restart: unless-stopped
+    environment: *backend-environment
+    volumes:
+      - ${DOCUMENT_STORAGE_PATH}:/data/projects
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    image: ${BACKEND_IMAGE:-litailab-backend:local}
+    restart: unless-stopped
+    command: ["python", "-m", "backend.app.workers.worker"]
+    environment: *backend-environment
+    volumes:
+      - ${DOCUMENT_STORAGE_PATH}:/data/projects
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      ssh-tunnel:
+        condition: service_healthy
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-litailab-frontend:local}
+    restart: unless-stopped
+    ports:
+      - ${APP_BIND_ADDRESS:-0.0.0.0}:${APP_PORT:-8080}:80
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
