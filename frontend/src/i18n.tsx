@@ -124,6 +124,7 @@ const english: Record<string, string> = {
   "업로드한 판결문을 검색하고 처리 상태별로 확인합니다.": "Search uploaded judgments and filter by processing status.",
   "파일명 검색": "Search by filename",
   "처리 상태 필터": "Processing status filter",
+  "필터 초기화": "Reset filters",
   "모든 상태": "All statuses",
   "시작일": "Start date",
   "업로드 시작일": "Upload start date",

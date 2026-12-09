@@ -265,6 +265,7 @@ export function FilesScreen({
     return () => { active = false; };
   }, [t, view]);
 
+  const hasFileFilters = query !== "" || statusFilter !== "all" || startDate !== "" || endDate !== "";
   const filteredDocuments = useMemo(() => {
     return documents.filter((document) => documentMatchesFilters(
       document,
@@ -274,6 +275,13 @@ export function FilesScreen({
       endDate
     ));
   }, [documents, endDate, query, startDate, statusFilter]);
+
+  function resetFileFilters() {
+    setQuery("");
+    setStatusFilter("all");
+    setStartDate("");
+    setEndDate("");
+  }
 
   function leaveDeleteMode() {
     setDeleteMode(false);
@@ -718,6 +726,9 @@ export function FilesScreen({
                       </span>
                     </span>
                   </label>
+                  <button className="ghost-button" type="button" disabled={!hasFileFilters} onClick={resetFileFilters}>
+                    <RotateCcw aria-hidden="true" /> {t("필터 초기화")}
+                  </button>
                   {deleteMode ? (
                     <div className="delete-mode-actions">
                       <button
