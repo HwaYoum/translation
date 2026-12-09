@@ -1,4 +1,4 @@
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
   ArrowLeft,
@@ -187,6 +187,7 @@ export function FilesScreen({
   const [loading, setLoading] = useState(true);
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [processingMode, setProcessingMode] = useState<ProcessingMode>("review_first");
   const [sourceLanguage, setSourceLanguage] = useState<LanguageCode>("sv");
   const [targetLanguage, setTargetLanguage] = useState<LanguageCode>("en");
@@ -199,6 +200,8 @@ export function FilesScreen({
   const [error, setError] = useState("");
   const [gpuStatus, setGpuStatus] = useState<GpuStatus | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const uploadInProgress = useRef(false);
+  const fileDragDepth = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -333,18 +336,19 @@ export function FilesScreen({
   }
 
   async function runUploads(items: UploadQueueItem[]) {
+    if (uploadInProgress.current) return;
+    uploadInProgress.current = true;
     setUploading(true);
     try {
       await uploadFilesSequentially(items, api.uploadFile, updateUploadItem, t("PDF를 업로드하지 못했습니다."));
     } finally {
+      uploadInProgress.current = false;
       setUploading(false);
     }
   }
 
-  async function uploadFiles(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []);
-    event.target.value = "";
-    if (files.length === 0) return;
+  async function uploadFiles(files: File[]) {
+    if (files.length === 0 || uploadInProgress.current) return;
 
     const options: UploadOptions = {
       processing_mode: processingMode,
@@ -361,6 +365,39 @@ export function FilesScreen({
     setError("");
     setUploadQueue(items);
     await runUploads(items);
+  }
+
+  function uploadPickedFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    void uploadFiles(files);
+  }
+
+  function enterFileDropZone(event: DragEvent<HTMLDivElement>) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    fileDragDepth.current += 1;
+    setIsDraggingFiles(true);
+  }
+
+  function dragOverFileDropZone(event: DragEvent<HTMLDivElement>) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = uploadInProgress.current ? "none" : "copy";
+  }
+
+  function leaveFileDropZone(event: DragEvent<HTMLDivElement>) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    fileDragDepth.current = Math.max(0, fileDragDepth.current - 1);
+    if (fileDragDepth.current === 0) setIsDraggingFiles(false);
+  }
+
+  function dropFiles(event: DragEvent<HTMLDivElement>) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    fileDragDepth.current = 0;
+    setIsDraggingFiles(false);
+    void uploadFiles(Array.from(event.dataTransfer.files));
   }
 
   async function retryUpload(item: UploadQueueItem) {
@@ -423,7 +460,7 @@ export function FilesScreen({
           accept="application/pdf,.pdf"
           multiple
           hidden
-          onChange={(event) => void uploadFiles(event)}
+          onChange={uploadPickedFiles}
         />
         <button
           className="create-task"
@@ -539,10 +576,16 @@ export function FilesScreen({
                 <h1 id="upload-title">{t("판결문 추출·교정·번역")}</h1>
                 <span>{t("PDF를 업로드하면 원본을 안전하게 로컬 저장소에 보관합니다.")}</span>
               </div>
-              <div className="file-upload-zone">
+              <div
+                className={`file-upload-zone${isDraggingFiles && !uploading ? " is-dragging" : ""}`}
+                onDragEnter={enterFileDropZone}
+                onDragOver={dragOverFileDropZone}
+                onDragLeave={leaveFileDropZone}
+                onDrop={dropFiles}
+              >
                 <span className="file-upload-icon"><Upload aria-hidden="true" /></span>
                 <strong>{t("판결문 PDF 업로드")}</strong>
-                <p>{t("여러 PDF를 선택할 수 있으며 파일별 최대 100MB까지 지원합니다.")}</p>
+                <p>{t("PDF를 여기에 놓거나 선택하세요. 파일별 최대 100MB까지 지원합니다.")}</p>
                 <div className="file-upload-options">
                   <label>
                     <span>{t("처리 방식")}</span>
