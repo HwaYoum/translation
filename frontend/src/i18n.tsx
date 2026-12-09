@@ -159,6 +159,7 @@ const english: Record<string, string> = {
   "추출 원문": "Extracted source",
   "번역": "Translation",
   "왼쪽 원문 보기": "Source view on the left",
+  "동기 스크롤": "Sync scrolling",
   "{language} 번역본": "{language} translation",
   "{language} 기준": "Based on {language}",
   "문서 추출": "Document extraction",
