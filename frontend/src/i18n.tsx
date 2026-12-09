@@ -104,7 +104,7 @@ const english: Record<string, string> = {
   "판결문 추출·교정·번역": "Judgment extraction, review, and translation",
   "PDF를 업로드하면 원본을 안전하게 로컬 저장소에 보관합니다.": "Upload PDFs to keep the originals safely in local storage.",
   "판결문 PDF 업로드": "Upload judgment PDFs",
-  "여러 PDF를 선택할 수 있으며 파일별 최대 100MB까지 지원합니다.": "Select multiple PDFs, up to 100 MB per file.",
+  "PDF를 여기에 놓거나 선택하세요. 파일별 최대 100MB까지 지원합니다.": "Drop or select PDFs up to 100 MB each.",
   "처리 방식": "Processing mode",
   "교정 후 번역": "Review before translation",
   "자동 추출·번역": "Automatic extraction and translation",
