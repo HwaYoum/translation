@@ -383,6 +383,8 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .workflow-tabs button { height: 32px; display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; padding: 0 12px; border: 0; border-radius: 7px; color: #777f8c; background: transparent; font-size: 11px; font-weight: 700; }
 .workflow-tabs button.active { color: #315eda; background: #eaf0ff; }
 .translation-tab-spinner { width: 13px; }
+.translation-scroll-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: #565f6c; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.translation-scroll-toggle input { margin: 0; accent-color: #315eda; }
 .download-menu-wrap { position: relative; }
 .download-menu { position: absolute; z-index: 20; top: calc(100% + 7px); right: 0; width: 285px; padding: 12px; border: 1px solid #dce1e9; border-radius: 9px; background: #fff; box-shadow: 0 12px 30px rgba(33,43,64,.16); }
 .download-menu > strong { display: block; margin-bottom: 8px; color: #465061; font-size: 11px; }

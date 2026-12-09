@@ -313,6 +313,7 @@ export function DocumentWorkspace({
   const { language, t } = useLanguage();
   const [mode, setMode] = useState<WorkspaceMode>("extraction");
   const [translationSourceMode, setTranslationSourceMode] = useState<TranslationSourceMode>("pdf");
+  const [translationScrollSync, setTranslationScrollSync] = useState(true);
   const [extraction, setExtraction] = useState<OcrDocument | null>(null);
   const [translations, setTranslations] = useState<TranslationDocument[]>([]);
   const [jobs, setJobs] = useState<ProcessingJob[]>([]);
@@ -352,6 +353,7 @@ export function DocumentWorkspace({
   const pdfScrollFrameRef = useRef<number | null>(null);
   const translationScrollFrameRef = useRef<number | null>(null);
   const synchronizedScrollRef = useRef(false);
+  const translationScrollSyncRef = useRef(true);
   const documentIdRef = useRef(document.id);
   const onStatusChangeRef = useRef(onStatusChange);
   const reportedStatusRef = useRef(document.status);
@@ -674,7 +676,7 @@ export function DocumentWorkspace({
     targetContainer: HTMLDivElement | null,
     targetPage: HTMLElement | undefined
   ) {
-    if (!targetContainer || !targetPage) return;
+    if (!translationScrollSyncRef.current || !targetContainer || !targetPage) return;
     const sourceTop = sourceContainer.scrollTop + sourcePage.getBoundingClientRect().top - sourceContainer.getBoundingClientRect().top;
     const targetTop = targetContainer.scrollTop + targetPage.getBoundingClientRect().top - targetContainer.getBoundingClientRect().top;
     synchronizedScrollRef.current = true;
@@ -1093,6 +1095,20 @@ export function DocumentWorkspace({
             >
               <RotateCcw aria-hidden="true" /> {t("추출 재시도")}
             </button>
+          )}
+          {mode !== "extraction" && translation && (
+            <label className="translation-scroll-toggle">
+              <input
+                type="checkbox"
+                checked={translationScrollSync}
+                onChange={(event) => {
+                  const enabled = event.currentTarget.checked;
+                  translationScrollSyncRef.current = enabled;
+                  setTranslationScrollSync(enabled);
+                }}
+              />
+              {t("동기 스크롤")}
+            </label>
           )}
           <div className="download-menu-wrap">
             <button
